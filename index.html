@@ -10,6 +10,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.1/dist/umd/supabase.min.js"></script>
   <script>
     if (typeof tailwind !== 'undefined') {
       tailwind.config = {
@@ -118,6 +119,21 @@
         </button>
       </nav>
 
+      <!-- Cloud Account Card in Sidebar -->
+      <div class="mb-3 p-3.5 rounded-2xl bg-slate-900 dark:bg-slate-800/90 text-white border border-slate-800 dark:border-slate-700">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="cloud" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span>Nube Supabase</span>
+          </span>
+          <span id="sidebarCloudBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-700 text-slate-200">Local</span>
+        </div>
+        <p id="sidebarCloudDesc" class="text-[11px] text-slate-300 leading-snug mb-2.5">Inicia sesión para sincronizar tus datos entre PC y celular.</p>
+        <button type="button" id="btnCloudAccountDesktop" class="w-full py-1.5 px-3 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+          Iniciar sesión
+        </button>
+      </div>
+
       <!-- Sync Hub Card in Sidebar -->
       <div class="mb-4 p-3.5 rounded-2xl bg-gradient-to-br from-indigo-50 to-emerald-50/70 dark:from-indigo-950/60 dark:to-emerald-950/40 border border-indigo-100 dark:border-indigo-900/60">
         <div class="flex items-center justify-between mb-1.5">
@@ -174,6 +190,11 @@
               </button>
               <button type="button" id="btnDateToday" class="hidden px-2 py-0.5 rounded-lg text-[11px] font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition">Hoy</button>
             </div>
+
+            <button type="button" id="btnCloudAccountHeader" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition" title="Cuenta y sincronización en la nube">
+              <span id="headerCloudDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+              <span id="headerCloudText" class="hidden sm:inline">Nube</span>
+            </button>
 
             <button type="button" id="btnToggleTheme" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Cambiar tema claro/oscuro">
               <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
@@ -1344,6 +1365,72 @@
     </div>
   </div>
 
+  <!-- Cloud Auth & Sync Modal (Supabase) -->
+  <div id="modalCloudAuth" role="dialog" aria-modal="true" aria-labelledby="cloudAuthTitle" class="app-modal hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="cloudAuthTitle" class="font-extrabold text-slate-900 dark:text-white text-lg flex items-center gap-2">
+          <i data-lucide="cloud" class="w-5 h-5 text-emerald-600 dark:text-emerald-400"></i>
+          <span>Sincronización en la Nube</span>
+        </h3>
+        <button type="button" data-close-modal="modalCloudAuth" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Cerrar">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Logged Out View -->
+      <div id="cloudLoggedOutPane" class="space-y-4">
+        <div class="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-200">
+          Inicia sesión con el <strong>mismo correo y contraseña</strong> de tu cuenta de Supabase en tu computadora y en tu celular para mantener ambos sincronizados.
+        </div>
+        <form id="formCloudLogin" class="space-y-3">
+          <div>
+            <label for="cloudEmail" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Correo electrónico</label>
+            <input type="email" id="cloudEmail" required autocomplete="email" placeholder="tu-correo@gmail.com" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label for="cloudPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Contraseña</label>
+            <input type="password" id="cloudPassword" required autocomplete="current-password" placeholder="Tu contraseña de Supabase" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div id="cloudAuthError" class="hidden p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300"></div>
+          <button type="submit" id="btnCloudLoginSubmit" class="w-full py-2.5 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition shadow-sm">
+            Iniciar sesión y sincronizar
+          </button>
+        </form>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 text-center">Protegido por Supabase Auth + Row Level Security (solo tu cuenta puede leer y guardar tus datos).</p>
+      </div>
+
+      <!-- Logged In View -->
+      <div id="cloudLoggedInPane" class="hidden space-y-4">
+        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs text-slate-500 dark:text-slate-400">Cuenta conectada</span>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300">Activa</span>
+          </div>
+          <p id="cloudUserEmail" class="text-sm font-bold text-slate-900 dark:text-white truncate">—</p>
+          <p id="cloudLastSyncText" class="text-xs text-slate-500 dark:text-slate-400">Última sincronización: pendiente</p>
+        </div>
+
+        <div id="cloudSyncStatusMsg" class="hidden p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 text-xs text-indigo-800 dark:text-indigo-200"></div>
+
+        <div class="space-y-2.5">
+          <button type="button" id="btnCloudSyncNow" class="w-full flex items-center justify-center gap-2 py-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <span>Sincronizar ahora (traer cambios más recientes)</span>
+          </button>
+          <button type="button" id="btnCloudForcePush" class="w-full flex items-center justify-center gap-2 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 hover:bg-emerald-100 dark:hover:bg-emerald-950 rounded-xl transition">
+            <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+            <span>Subir mis datos de este equipo a la nube</span>
+          </button>
+          <button type="button" id="btnCloudSignOut" class="w-full flex items-center justify-center gap-2 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+            <span>Cerrar sesión</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" role="status" aria-live="polite" class="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold shadow-xl"></div>
 
@@ -1772,6 +1859,7 @@
 
       return {
         schemaVersion: 4,
+        updatedAt: typeof raw.updatedAt === 'string' && raw.updatedAt ? raw.updatedAt : '',
         userName: String(raw.userName || 'Tu Nombre'),
         userProfile: {
           sex: raw.userProfile && raw.userProfile.sex === 'female' ? 'female' : 'male',
@@ -1890,9 +1978,234 @@
       }).catch(() => {});
     }
 
+    // ---------- SUPABASE CLOUD AUTH & REAL-TIME SYNC ----------
+    const SUPABASE_URL = 'https://cltwdapbkwajybdzmpoc.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_026frd6o9t_tSmYw1GTBeA_d-348m_c';
+    let supabaseClient = null;
+    let cloudUser = null;
+    let cloudSyncTimer = null;
+    let cloudLastSyncISO = '';
+    let cloudSyncState = 'local'; // 'local' | 'syncing' | 'synced' | 'error'
+    let isApplyingCloudState = false;
+
+    function getSupabaseClient() {
+      if (supabaseClient) return supabaseClient;
+      if (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function') {
+        try {
+          supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+          return supabaseClient;
+        } catch (e) {
+          return null;
+        }
+      }
+      return null;
+    }
+
+    function formatSyncClock(isoStr) {
+      if (!isoStr) return 'pendiente';
+      try {
+        return new Intl.DateTimeFormat('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(isoStr));
+      } catch (e) {
+        return 'reciente';
+      }
+    }
+
+    function updateCloudUI() {
+      const dot = document.getElementById('headerCloudDot');
+      const headerTxt = document.getElementById('headerCloudText');
+      const sideBadge = document.getElementById('sidebarCloudBadge');
+      const sideDesc = document.getElementById('sidebarCloudDesc');
+      const sideBtn = document.getElementById('btnCloudAccountDesktop');
+      const loggedOutPane = document.getElementById('cloudLoggedOutPane');
+      const loggedInPane = document.getElementById('cloudLoggedInPane');
+      const emailEl = document.getElementById('cloudUserEmail');
+      const lastSyncEl = document.getElementById('cloudLastSyncText');
+
+      if (!cloudUser) {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        if (headerTxt) headerTxt.textContent = 'Iniciar sesión';
+        if (sideBadge) { sideBadge.textContent = 'Local'; sideBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-700 text-slate-200'; }
+        if (sideDesc) sideDesc.textContent = 'Inicia sesión para sincronizar tus datos entre PC y celular.';
+        if (sideBtn) sideBtn.textContent = 'Iniciar sesión';
+        if (loggedOutPane) loggedOutPane.classList.remove('hidden');
+        if (loggedInPane) loggedInPane.classList.add('hidden');
+        return;
+      }
+
+      if (loggedOutPane) loggedOutPane.classList.add('hidden');
+      if (loggedInPane) loggedInPane.classList.remove('hidden');
+      if (emailEl) emailEl.textContent = cloudUser.email || 'Usuario conectado';
+      if (lastSyncEl) lastSyncEl.textContent = `Última sincronización: ${formatSyncClock(cloudLastSyncISO)}`;
+      if (sideDesc) sideDesc.textContent = `${cloudUser.email || 'Conectado'} · ${formatSyncClock(cloudLastSyncISO)}`;
+      if (sideBtn) sideBtn.textContent = 'Gestionar sincronía';
+
+      if (cloudSyncState === 'syncing') {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        if (headerTxt) headerTxt.textContent = 'Sincronizando...';
+        if (sideBadge) { sideBadge.textContent = 'Guardando'; sideBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300'; }
+      } else if (cloudSyncState === 'error') {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        if (headerTxt) headerTxt.textContent = 'Error nube';
+        if (sideBadge) { sideBadge.textContent = 'Sin conexión'; sideBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300'; }
+      } else {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        if (headerTxt) headerTxt.textContent = 'Sincronizado';
+        if (sideBadge) { sideBadge.textContent = 'En línea'; sideBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300'; }
+      }
+    }
+
+    function setCloudStatusMsg(msg, isError) {
+      const el = document.getElementById('cloudSyncStatusMsg');
+      if (!el) return;
+      if (!msg) { el.classList.add('hidden'); return; }
+      el.className = isError
+        ? 'p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300'
+        : 'p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-200';
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    async function pushStateToCloud(showFeedback) {
+      const client = getSupabaseClient();
+      if (!client || !cloudUser) return false;
+      cloudSyncState = 'syncing';
+      updateCloudUI();
+      try {
+        const nowISO = new Date().toISOString();
+        state.updatedAt = nowISO;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        const { error } = await client
+          .from('user_panel_state')
+          .upsert({ user_id: cloudUser.id, payload: state, updated_at: nowISO }, { onConflict: 'user_id' });
+        if (error) throw error;
+        cloudLastSyncISO = nowISO;
+        cloudSyncState = 'synced';
+        updateCloudUI();
+        if (showFeedback) {
+          setCloudStatusMsg('Datos locales subidos correctamente a la nube.', false);
+          showToast('Datos guardados en Supabase');
+        }
+        return true;
+      } catch (err) {
+        cloudSyncState = 'error';
+        updateCloudUI();
+        if (showFeedback) {
+          setCloudStatusMsg(`No se pudo subir a la nube: ${err.message || 'verifica tu conexión o si el proyecto en Supabase está pausado'}.`, true);
+        }
+        return false;
+      }
+    }
+
+    async function pullStateFromCloud(options) {
+      const opts = options || {};
+      const client = getSupabaseClient();
+      if (!client || !cloudUser) return false;
+      cloudSyncState = 'syncing';
+      updateCloudUI();
+      try {
+        const { data, error } = await client
+          .from('user_panel_state')
+          .select('payload, updated_at')
+          .eq('user_id', cloudUser.id)
+          .maybeSingle();
+        if (error) throw error;
+
+        if (!data || !data.payload || !data.payload.gymSchedule) {
+          await pushStateToCloud(opts.showFeedback);
+          return true;
+        }
+
+        const cloudTime = Date.parse(data.updated_at || data.payload.updatedAt || '') || 0;
+        const localTime = Date.parse(state.updatedAt || '') || 0;
+        const shouldUseCloud = opts.forcePull || !state.onboarded || cloudTime > localTime;
+
+        if (shouldUseCloud) {
+          const prevDate = state.activeDate;
+          const prevTab = state.activeTab;
+          isApplyingCloudState = true;
+          try {
+            state = validateAndNormalizeState(data.payload);
+            state.updatedAt = data.updated_at || data.payload.updatedAt || new Date().toISOString();
+            if (prevDate && /^\d{4}-\d{2}-\d{2}$/.test(prevDate)) state.activeDate = prevDate;
+            if (prevTab && ['life', 'finance', 'gym', 'nutrition', 'planner'].includes(prevTab)) state.activeTab = prevTab;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+            saveStateToIDB(state);
+            const txDateEl = document.getElementById('txDate');
+            if (txDateEl) txDateEl.value = state.activeDate || todayISO();
+            applyTheme(true);
+            renderAll();
+            if (state.onboarded) document.getElementById('modalOnboarding').classList.add('hidden');
+          } finally {
+            isApplyingCloudState = false;
+          }
+          cloudLastSyncISO = data.updated_at || new Date().toISOString();
+          cloudSyncState = 'synced';
+          updateCloudUI();
+          if (opts.showFeedback) {
+            setCloudStatusMsg('Tus datos más recientes se descargaron desde la nube.', false);
+            showToast('Sincronizado desde la nube');
+          }
+        } else if (localTime > cloudTime) {
+          await pushStateToCloud(opts.showFeedback);
+        } else {
+          cloudLastSyncISO = data.updated_at || new Date().toISOString();
+          cloudSyncState = 'synced';
+          updateCloudUI();
+          if (opts.showFeedback) {
+            setCloudStatusMsg('Ya tienes la versión más reciente en este dispositivo.', false);
+            showToast('Todo al día');
+          }
+        }
+        return true;
+      } catch (err) {
+        cloudSyncState = 'error';
+        updateCloudUI();
+        if (opts.showFeedback) {
+          setCloudStatusMsg(`Error al sincronizar: ${err.message || 'verifica tu conexión o si tu proyecto en Supabase está pausado'}.`, true);
+        }
+        return false;
+      }
+    }
+
+    function scheduleCloudPush() {
+      if (!cloudUser || isApplyingCloudState) return;
+      clearTimeout(cloudSyncTimer);
+      cloudSyncState = 'syncing';
+      updateCloudUI();
+      cloudSyncTimer = setTimeout(() => {
+        pushStateToCloud(false);
+      }, 1200);
+    }
+
+    async function initCloudSession() {
+      const client = getSupabaseClient();
+      updateCloudUI();
+      if (!client) return;
+      try {
+        const { data } = await client.auth.getSession();
+        if (data && data.session && data.session.user) {
+          cloudUser = data.session.user;
+          updateCloudUI();
+          await pullStateFromCloud({ showFeedback: false });
+        }
+        client.auth.onAuthStateChange((_event, session) => {
+          cloudUser = session && session.user ? session.user : null;
+          if (!cloudUser) {
+            cloudSyncState = 'local';
+            cloudLastSyncISO = '';
+          }
+          updateCloudUI();
+        });
+      } catch (e) {}
+    }
+
     function saveState() {
+      if (!isApplyingCloudState) {
+        state.updatedAt = new Date().toISOString();
+      }
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
       saveStateToIDB(state);
+      scheduleCloudPush();
     }
 
     function showToast(msg) {
@@ -3313,6 +3626,82 @@
 
       if (!state.onboarded) openOnboardingModal();
       hydrateStateFromIDB();
+      initCloudSession();
+
+      // Cloud Auth Modal Events
+      ['btnCloudAccountDesktop', 'btnCloudAccountHeader'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.addEventListener('click', () => {
+          const errEl = document.getElementById('cloudAuthError');
+          if (errEl) errEl.classList.add('hidden');
+          setCloudStatusMsg('', false);
+          updateCloudUI();
+          document.getElementById('modalCloudAuth').classList.remove('hidden');
+          if (typeof lucide !== 'undefined') lucide.createIcons();
+        });
+      });
+
+      document.getElementById('formCloudLogin').addEventListener('submit', async e => {
+        e.preventDefault();
+        const errEl = document.getElementById('cloudAuthError');
+        const submitBtn = document.getElementById('btnCloudLoginSubmit');
+        errEl.classList.add('hidden');
+        const client = getSupabaseClient();
+        if (!client) {
+          errEl.textContent = 'No se pudo cargar la librería de Supabase. Verifica tu conexión a internet.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        const email = document.getElementById('cloudEmail').value.trim();
+        const password = document.getElementById('cloudPassword').value;
+        if (!email || !password) return;
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Conectando...';
+        try {
+          const { data, error } = await client.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          cloudUser = data.user;
+          document.getElementById('cloudPassword').value = '';
+          updateCloudUI();
+          await pullStateFromCloud({ showFeedback: true });
+        } catch (err) {
+          errEl.textContent = err.message === 'Invalid login credentials'
+            ? 'Correo o contraseña incorrectos. Verifica los datos del usuario que creaste en Supabase.'
+            : `No se pudo iniciar sesión: ${err.message || 'error de conexión'}`;
+          errEl.classList.remove('hidden');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Iniciar sesión y sincronizar';
+        }
+      });
+
+      document.getElementById('btnCloudSyncNow').addEventListener('click', async () => {
+        await pullStateFromCloud({ showFeedback: true });
+      });
+
+      document.getElementById('btnCloudForcePush').addEventListener('click', async () => {
+        await pushStateToCloud(true);
+      });
+
+      document.getElementById('btnCloudSignOut').addEventListener('click', async () => {
+        const client = getSupabaseClient();
+        clearTimeout(cloudSyncTimer);
+        if (client) {
+          try { await client.auth.signOut(); } catch (e) {}
+        }
+        cloudUser = null;
+        cloudSyncState = 'local';
+        cloudLastSyncISO = '';
+        setCloudStatusMsg('', false);
+        updateCloudUI();
+        showToast('Sesión cerrada (tus datos locales siguen en este dispositivo)');
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && cloudUser && cloudSyncState !== 'syncing') {
+          pullStateFromCloud({ showFeedback: false });
+        }
+      });
 
       // Modal accessibility: Escape key & backdrop click
       document.addEventListener('keydown', e => {
